@@ -121,6 +121,10 @@ tr.cur{background:var(--soft)}
 
   <section class="card">
     <h2>1. 영상과 스크립트</h2>
+    <div id="presetBox" hidden>
+      <label class="f" for="preset">자막이 준비된 영상</label>
+      <select id="preset"><option value="">직접 URL 입력</option></select>
+    </div>
     <label class="f" for="url">유튜브 URL</label>
     <input id="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
     <label class="f">스크립트 넣는 방식</label>
@@ -177,7 +181,7 @@ function parseTime(s){
   const n=parseFloat(s);return isNaN(n)?null:n;
 }
 function fmt(t){if(t==null||isNaN(t))return'';t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)}
-const cleanText=s=>s.replace(/\[[^\]]*\]/g,' ').replace(/\((?:음악|박수|웃음|Music|Applause)[^)]*\)/gi,' ').replace(/\s+/g,' ').trim();
+const cleanText=s=>s.replace(/^\s*>>\s*|\s>>\s/g,' ').replace(/\[[^\]]*\]/g,' ').replace(/\((?:음악|박수|웃음|Music|Applause)[^)]*\)/gi,' ').replace(/\s+/g,' ').trim();
 const A11Y=/^((\d+\s*(시간|분|초)\s*,?\s*)+|(\d+\s*(hours?|minutes?|seconds?)\s*,?\s*)+)$/i;
 
 function parseCues(text){
@@ -234,7 +238,10 @@ function bestSentence(texts){
     const key=cnt*100+(full?50:0)+len;
     if(!best||key>best.key)best={s,cnt,key};
   }
-  return{en:best.s.replace(/^[a-z]/,x=>x.toUpperCase()),conf:best.cnt};
+  let en=best.s;
+  // 마침표 없이 반복이 이어 붙은 경우: 반복 주기를 찾아 한 번만 남김
+  if(best.cnt<2){const d=dedupeEnglish(texts);if(normWords(d).length>=2&&normWords(d).length<normWords(en).length)en=d}
+  return{en:en.replace(/^[a-z]/,x=>x.toUpperCase()),conf:best.cnt};
 }
 const CONTR={"i'm":"i am","you're":"you are","we're":"we are","they're":"they are","he's":"he is","she's":"she is","it's":"it is","that's":"that is","there's":"there is","here's":"here is","what's":"what is","who's":"who is","where's":"where is","how's":"how is","let's":"let us","can't":"can not","cannot":"can not","won't":"will not","shan't":"shall not","ain't":"am not","gonna":"going to","wanna":"want to","gotta":"got to","ok":"okay"};
 const NUM=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
@@ -302,11 +309,13 @@ function itemsFromCues(cues){
     let k=j;while(k<runs.length&&!runs[k].ko)k++;
     if(k>j){
       const enStart=runs[j].t;
-      let ko=runs.slice(i,j).filter(c=>c.t>=enStart-8);
-      if(!ko.length)ko=[runs[j-1]];
+      // 영어 직전부터 거꾸로, 말이 끊기지 않고 이어진 한국어만 문제로 씀 (간격 4초 이하, 최대 25초)
+      let s=j-1;while(s>i&&runs[s].t-runs[s-1].t<=4&&enStart-runs[s-1].t<=25)s--;
+      const ko=runs.slice(s,j);
       const koText=ko.map(c=>c.text).join(' ');
       const koEnd=ko[ko.length-1].t+(koText.match(/[가-힣]/g)||[]).length*0.22+1.0;
       const b=bestSentence(runs.slice(j,k).map(c=>c.text));
+      if(normWords(b.en).length<2){i=k;continue} // AL, PDF처럼 한 단어 영어는 문제가 아님
       items.push({ko:koText,en:b.en,conf:b.conf,pauseAt:+Math.min(enStart,koEnd).toFixed(2),koStart:+ko[0].t.toFixed(2)});
     }
     i=k;
@@ -336,7 +345,7 @@ if(!SR)$('#srWarn').hidden=false;
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
 
 const HELP={
-  ts:'유튜브 영상 아래 「…더보기 → 스크립트 표시」에서 스크립트를 전부 복사해 붙여넣거나, .srt/.vtt 자막 파일 내용을 넣어 주세요. 한국어 줄과 그 뒤 영어 줄을 자동으로 짝지어요. 영어가 5번 반복돼도 첫 문장만 정답으로 잡아요.',
+  ts:'자막이 준비된 영상은 URL만 넣고 불러오기를 누르면 자막을 자동으로 가져와요. 다른 영상은 유튜브 영상 아래 「…더보기 → 스크립트 표시」에서 스크립트를 전부 복사해 붙여넣거나, .srt/.vtt 자막 파일 내용을 넣어 주세요. 한국어 줄과 그 뒤 영어 줄을 자동으로 짝지어요. 영어가 5번 반복돼도 첫 문장만 정답으로 잡아요.',
   pairs:'자막이 없을 때 쓰는 방식이에요. 「한국어 | English」 형식이나 한국어 줄, 영어 줄을 번갈아 적어 주세요. 처음 볼 때 한국어가 끝나는 순간 Space를 누르면 그 위치가 저장되고, 다음부터는 자동으로 멈춰요.'
 };
 const PH={
@@ -377,18 +386,41 @@ function makePlayer(id){
   }});
 }
 
-$('#btnLoad').onclick=()=>{
+/* 저장소의 subs/<영상ID>.txt (tools/fetch_subs.py로 생성) */
+let autoFilled={id:null,text:null};
+async function fetchSubs(id){
+  try{const r=await fetch('subs/'+id+'.txt',{cache:'no-cache'});if(!r.ok)return null;const t=await r.text();return t.trim()?t:null}catch(e){return null}
+}
+let presets=[];
+fetch('subs/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(list=>{
+  presets=Array.isArray(list)?list:[];if(!presets.length)return;
+  const sel=$('#preset');
+  for(const v of presets){const o=document.createElement('option');o.value=v.id;o.textContent=v.title||v.id;sel.appendChild(o)}
+  const cur=vidFromUrl($('#url').value);if(cur&&presets.some(v=>v.id===cur))sel.value=cur;
+  $('#presetBox').hidden=false;
+}).catch(()=>{});
+$('#preset').onchange=e=>{const id=e.target.value;if(!id)return;$('#url').value='https://www.youtube.com/watch?v='+id;$('#script').value='';$('#btnLoad').click()};
+
+$('#btnLoad').onclick=async()=>{
   const id=vidFromUrl($('#url').value);
   if(!id){toast('유튜브 URL을 확인해 주세요');return}
-  const txt=$('#script').value;
+  let txt=$('#script').value;
+  if(autoFilled.id&&autoFilled.id!==id&&txt===autoFilled.text){txt='';$('#script').value=''}
   const saved=store.get('toss:v:'+id,null);
+  if(!txt.trim()&&!saved){
+    $('#loadInfo').textContent='자막 찾는 중…';
+    const subs=await fetchSubs(id);
+    $('#loadInfo').textContent='';
+    if(subs){txt=subs;$('#script').value=subs;setMode('ts');autoFilled={id,text:subs};toast('준비된 자막을 불러왔어요')}
+  }
   if(txt.trim()){
     const parsed=mode==='ts'?itemsFromCues(parseCues(txt)):itemsFromPairs(txt);
     if(!parsed.length){toast(mode==='ts'?'한국어 → 영어 구간을 찾지 못했어요. 형식을 확인해 주세요':'문장 쌍을 찾지 못했어요');return}
     if(saved&&saved.script===txt&&saved.items.length===parsed.length)items=saved.items;
     else items=parsed.map(it=>({...it,best:null,tries:0}));
-  }else if(saved){items=saved.items;$('#script').value=saved.script;setMode(saved.mode||'ts')}
-  else{toast('스크립트를 붙여넣어 주세요');return}
+  }else if(saved){items=saved.items;$('#script').value=saved.script;setMode(saved.mode||'ts');autoFilled={id,text:saved.script}}
+  else{toast('이 영상은 준비된 자막이 없어요. 스크립트를 붙여넣어 주세요');return}
+  if(presets.some(v=>v.id===id))$('#preset').value=id;else $('#preset').value='';
   videoId=id;idx=0;review=null;state='idle';lastResult=null;msg='';
   store.set('toss:last',$('#url').value.trim());save();
   if(apiReady)makePlayer(id);else pending=id;
@@ -573,7 +605,7 @@ document.addEventListener('keydown',e=>{
   else if(k==='ArrowLeft'){$('#btnBack').click()}else if(k==='ArrowRight'){$('#btnFwd').click()}
 });
 
-const last=store.get('toss:last','');if(last){$('#url').value=last;const s=store.get('toss:v:'+vidFromUrl(last),null);if(s){$('#script').value=s.script;setMode(s.mode||'ts')}}
+const last=store.get('toss:last','');if(last){$('#url').value=last;const s=store.get('toss:v:'+vidFromUrl(last),null);if(s){$('#script').value=s.script;setMode(s.mode||'ts');autoFilled={id:vidFromUrl(last),text:s.script}}}
 render();
 }
 </script>
