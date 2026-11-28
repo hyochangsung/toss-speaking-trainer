@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>토스 한→영 말하기 트레이너</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/*
+VOICE: 다정한 코치, 군더더기 없는 연습 도구
+IDEA: 시계토끼의 회중시계, 멈춤과 말하기의 리듬
+PICTURE: 영상 + 큰 한국어 문장 카드 + 점수 링
+COLOUR/TYPE: 크림 바탕, 잉크, 코랄 포인트, 초록 정답 / Pretendard
+LAYOUT: 왼쪽 영상, 오른쪽 연습 카드, 아래 설정과 문장 표
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f3ec,#141318);--panel:light-dark(#ffffff,#1e1c24);--ink:light-dark(#1d1b22,#efeaf4);
+--mute:light-dark(#6b6575,#a39daf);--line:light-dark(#e6dfd3,#2f2c37);--accent:#e8574a;--accent-ink:#fff;
+--ok:light-dark(#1d8a6b,#4cc9a0);--warn:light-dark(#c77700,#f0a840);--bad:light-dark(#c8342a,#ff7a6e);--soft:light-dark(#fbeee9,#2a1f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px max(4vw,16px) 6px}
+header h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em}
+header .sub{color:var(--mute);font-size:14px}
+.wrap{padding:10px max(4vw,16px) 40px;max-width:1320px;margin:0 auto}
+.banner{background:var(--soft);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin:8px 0 14px;font-size:14px}
+.banner code{background:var(--panel);padding:1px 6px;border-radius:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.video{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.video iframe,.video #player{position:absolute;inset:0;width:100%;height:100%}
+.video .empty{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font-size:15px;text-align:center;padding:20px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+button:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.ghost{background:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--mute);margin-left:6px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:170px;resize:vertical;font-size:14px;line-height:1.5}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px;font-weight:600}
+.clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;margin-left:auto}
+/* practice card */
+.prac{position:sticky;top:12px;min-height:420px;display:flex;flex-direction:column;gap:12px}
+.step{font-size:13px;color:var(--mute);font-weight:700;display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--accent);font-weight:700;font-size:13px}
+.ko{font-size:clamp(22px,2.6vw,30px);line-height:1.3;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.live{min-height:52px;font-size:18px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);color:var(--mute)}
+.live.on{border-color:var(--accent);color:var(--ink)}
+.mic{width:14px;height:14px;border-radius:50%;background:var(--accent);display:inline-block}
+.mic.on{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.result{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
+.ring{width:96px;height:96px}
+.verdict{font-size:20px;font-weight:800}
+.diff{font-size:18px;line-height:1.9}
+.diff span{padding:1px 4px;border-radius:5px;margin-right:2px}
+.w-ok{color:var(--ok)}.w-sub{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.w-del{color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}
+.w-ins{color:var(--mute);text-decoration:line-through}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
+.ans{font-size:17px;padding:10px 12px;border-left:4px solid var(--ok);background:var(--bg);border-radius:0 10px 10px 0}
+.mine{font-size:15px;color:var(--mute)}
+.typed{display:flex;gap:8px}
+.muted{color:var(--mute);font-size:14px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 18px;margin-top:6px}
+.opts label{display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap}.opts input[type=range]{flex:1}.opts select{width:auto;flex:1}
+.opts input[type=checkbox]{width:20px;height:20px}
+.opts input[type=range]{padding:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+section{margin-top:18px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{color:var(--mute);font-weight:600;white-space:nowrap}
+td input{padding:6px 8px;font-size:14px;background:transparent}
+td.t input{width:84px;font-variant-numeric:tabular-nums}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+tr.cur{background:var(--soft)}
+.stats{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.stats b{font-size:26px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.show{opacity:1}
+@media(max-width:600px){.result{grid-template-columns:72px minmax(0,1fr)}.ring{width:72px;height:72px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{border:0;padding:3px 0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>토스 한→영 말하기 트레이너</h1>
+  <span class="sub">한국어를 듣고 멈춘 뒤 영어로 말하면 바로 채점해요</span>
+</header>
+<div class="wrap">
+  <div id="fileWarn" class="banner" hidden>
+    이 파일을 더블클릭으로 열면(<code>file://</code>) 유튜브가 <b>오류 153</b>으로 재생을 막고, 마이크 권한도 매번 물어봐요.
+    GitHub Pages 주소로 열거나, 파일이 있는 폴더에서 <code>python -m http.server 8000</code> 실행 후 <code>http://localhost:8000</code> 으로 열어 주세요.
+  </div>
+  <div id="srWarn" class="banner" hidden>
+    이 브라우저는 음성인식(Web Speech API)을 지원하지 않아요. <b>Chrome</b> 또는 <b>Edge</b>에서 열어 주세요. 그 전까지는 직접 입력으로 채점할 수 있어요.
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="video"><div id="player"></div><div class="empty" id="emptyVid"><span>아래에 유튜브 URL을 넣고 <b>불러오기</b>를 눌러 주세요</span></div></div>
+      <div class="bar">
+        <button class="primary" id="btnStart" disabled>▶ 연습 시작</button>
+        <button id="btnMark" disabled title="한국어가 끝난 순간에 눌러요">⏸ 지금 멈추고 말하기<kbd>Space</kbd></button>
+        <button class="ghost" id="btnBack" disabled>−5초<kbd>←</kbd></button>
+        <button class="ghost" id="btnFwd" disabled>+5초<kbd>→</kbd></button>
+        <span class="clock" id="clock">0:00</span>
+      </div>
+    </div>
+
+    <div class="card prac" id="prac" aria-live="polite"></div>
+  </div>
+
+  <section class="card">
+    <h2>1. 영상과 스크립트</h2>
+    <label class="f" for="url">유튜브 URL</label>
+    <input id="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+    <label class="f">스크립트 넣는 방식</label>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="ts">타임스탬프 있는 자막</button>
+      <button role="tab" aria-selected="false" data-mode="pairs">문장 목록만 (직접 마킹)</button>
+    </div>
+    <p class="muted" id="modeHelp"></p>
+    <textarea id="script" spellcheck="false"></textarea>
+    <div class="bar">
+      <button class="primary" id="btnLoad">불러오기</button>
+      <button class="ghost" id="btnClear">이 영상 기록 지우기</button>
+      <span class="muted" id="loadInfo"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. 연습 설정</h2>
+    <div class="opts">
+      <label><input type="checkbox" id="optAutoMic" checked> 멈추면 바로 마이크 켜기</label>
+      <label><input type="checkbox" id="optShowKo" checked> 멈췄을 때 한국어 문장 보여주기</label>
+      <label><input type="checkbox" id="optAutoNext"> 채점 후 자동으로 영어 이어 듣기</label>
+      <label>말 끝 판단 <input type="range" id="optSilence" min="1000" max="4000" step="250" value="1800"> <span id="silenceVal">1.8초</span></label>
+      <label>멈춤 타이밍 보정 <input type="range" id="optOffset" min="-1.5" max="1.5" step="0.1" value="-0.2"> <span id="offsetVal">-0.2초</span></label>
+      <label>억양 <select id="optLang"><option value="en-US">미국 영어</option><option value="en-GB">영국 영어</option></select></label>
+    </div>
+    <p class="muted">자막 시간이 실제보다 늦으면 보정을 음수(−)로, 영어가 잘려 들리면 양수(+)로 옮겨 보세요.</p>
+  </section>
+
+  <section class="card">
+    <div class="stats" id="stats"></div>
+    <div class="bar" style="margin-top:6px">
+      <button id="btnReview">80점 미만만 복습</button>
+      <button class="ghost" id="btnAll" hidden>전체 문장으로 돌아가기</button>
+    </div>
+    <div class="scroll" style="margin-top:10px">
+      <table class="stack"><thead><tr><th>#</th><th>멈춤</th><th>한국어</th><th>영어 정답</th><th>최고점</th></tr></thead><tbody id="tbody"></tbody></table>
+    </div>
+    <p class="muted">표에서 바로 고칠 수 있어요. 번호를 누르면 그 문장의 한국어부터 다시 재생해요. 수정 내용은 이 브라우저에 영상별로 저장돼요.</p>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+/* ========== 순수 로직 (파싱, 채점) ========== */
+const HANGUL=/[가-힣]/g;
+const isKo=s=>((s.match(HANGUL)||[]).length>=2);
+const TS=/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d+))?$/;
+function parseTime(s){
+  s=String(s).trim();const m=s.match(TS);
+  if(m){return (+m[1]||0)*3600+(+m[2])*60+(+m[3])+(m[4]?+('0.'+m[4]):0)}
+  const n=parseFloat(s);return isNaN(n)?null:n;
+}
+function fmt(t){if(t==null||isNaN(t))return'';t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)}
+const cleanText=s=>s.replace(/\[[^\]]*\]/g,' ').replace(/\((?:음악|박수|웃음|Music|Applause)[^)]*\)/gi,' ').replace(/\s+/g,' ').trim();
+const A11Y=/^((\d+\s*(시간|분|초)\s*,?\s*)+|(\d+\s*(hours?|minutes?|seconds?)\s*,?\s*)+)$/i;
+
+function parseCues(text){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const cues=[];let cur=null;
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    if(l==='WEBVTT'||/^(NOTE|STYLE|Kind:|Language:)/.test(l))continue;
+    if(l.includes('-->')){const t=parseTime(l.split('-->')[0]);cur={t,text:''};cues.push(cur);continue}
+    if(/^\d+$/.test(l)&&lines[i+1]&&lines[i+1].includes('-->'))continue;
+    if(TS.test(l)){cur={t:parseTime(l),text:''};cues.push(cur);continue}
+    const m=l.match(/^((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?)(.+)$/);
+    if(m&&(/^\s/.test(m[2])||/^\d+\s*(시간|분|초)|^\d+\s*(hour|minute|second)/i.test(m[2]))){const t=parseTime(m[1]);cur={t,text:stripA11y(m[2],t)};cues.push(cur);continue}
+    if(A11Y.test(l))continue;
+    if(cur)cur.text+=(cur.text?' ':'')+l;
+  }
+  return cues.map(c=>({t:c.t,text:cleanText(c.text)})).filter(c=>c.text&&c.t!=null).sort((a,b)=>a.t-b.t);
+}
+
+function stripA11y(s,t){
+  const ko=s.match(/^\s*(?:(\d+)\s*시간\s*)?(?:(\d+)\s*분\s*)?(?:(\d+)\s*초)?/),en=s.match(/^\s*(?:(\d+)\s*hours?,?\s*)?(?:(\d+)\s*minutes?,?\s*)?(?:(\d+)\s*seconds?)?/i);
+  for(const m of [ko,en]){if(m&&m[0].trim()){const v=(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0);if(v===Math.floor(t))return s.slice(m[0].length).trim()}}
+  return s.trim();
+}
+/* 한 자막 줄 안에서 한국어 구간과 영어 구간을 나누고, 글자 수로 시각을 나눠 추정 */
+function splitRuns(cues){
+  const out=[];
+  cues.forEach((c,ci)=>{
+    const next=cues[ci+1],dur=Math.min(next?Math.max(0.5,next.t-c.t):4,12);
+    let runs=[];
+    for(const tok of c.text.split(/\s+/)){
+      const ty=/[가-힣]/.test(tok)?'ko':/[A-Za-z]/.test(tok)?'en':null;
+      const last=runs[runs.length-1];
+      if(!ty||(last&&last.ty===ty)){if(last)last.w.push(tok);else runs.push({ty:ty||'ko',w:[tok]});}
+      else runs.push({ty,w:[tok]});
+    }
+    // 한국어 사이에 낀 짧은 영어(예: AL, PDF)는 한국어로 취급
+    runs.forEach((r,i)=>{if(r.ty==='en'&&r.w.filter(x=>/[A-Za-z]{2,}/.test(x)).length<2&&((runs[i-1]&&runs[i-1].ty==='ko')||(runs[i+1]&&runs[i+1].ty==='ko')))r.ty='ko'});
+    runs=runs.reduce((a,r)=>{const l=a[a.length-1];if(l&&l.ty===r.ty)l.w.push(...r.w);else a.push({ty:r.ty,w:[...r.w]});return a},[]);
+    const wt=r=>{const s=r.w.join(' ');return r.ty==='ko'?(s.match(/[가-힣]/g)||[]).length*3+1:s.length+1};
+    const tot=runs.reduce((a,r)=>a+wt(r),0);let acc=0;
+    for(const r of runs){out.push({t:c.t+dur*acc/tot,text:r.w.join(' '),ko:r.ty==='ko'});acc+=wt(r)}
+  });
+  return out;
+}
+/* 반복된 영어 중 가장 많이 나온 온전한 문장을 정답으로 */
+function bestSentence(texts){
+  const joined=texts.join(' ').replace(/\s+/g,' ').trim();
+  const sents=joined.split(/(?<=[.?!])\s+/).map(s=>s.trim()).filter(s=>normWords(s).length>=2);
+  if(!sents.length)return{en:joined,conf:0};
+  let best=null;
+  for(const s of sents){
+    const cnt=sents.filter(o=>wordSim(s,o)>=0.85).length,len=normWords(s).length,full=/[.?!]$/.test(s)&&/^[A-Z]/.test(s);
+    const key=cnt*100+(full?50:0)+len;
+    if(!best||key>best.key)best={s,cnt,key};
+  }
+  return{en:best.s.replace(/^[a-z]/,x=>x.toUpperCase()),conf:best.cnt};
+}
+const CONTR={"i'm":"i am","you're":"you are","we're":"we are","they're":"they are","he's":"he is","she's":"she is","it's":"it is","that's":"that is","there's":"there is","here's":"here is","what's":"what is","who's":"who is","where's":"where is","how's":"how is","let's":"let us","can't":"can not","cannot":"can not","won't":"will not","shan't":"shall not","ain't":"am not","gonna":"going to","wanna":"want to","gotta":"got to","ok":"okay"};
+const NUM=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+function normWords(s){
+  s=String(s).toLowerCase().replace(/[‘’ʼ`]/g,"'").replace(/%/g,' percent').replace(/&/g,' and ');
+  s=s.replace(/[^a-z0-9'\s-]/g,' ').replace(/-/g,' ');
+  const out=[];
+  for(let w of s.split(/\s+/)){
+    w=w.replace(/^'+|'+$/g,'');if(!w)continue;
+    if(CONTR[w]){out.push(...CONTR[w].split(' '));continue}
+    let m;
+    if((m=w.match(/^(\w+)n't$/))){out.push(m[1],'not');continue}
+    if((m=w.match(/^(\w+)'(ll|ve|re|d)$/))){out.push(m[1],{ll:'will',ve:'have',re:'are',d:'would'}[m[2]]);continue}
+    if(/^\d+$/.test(w)&&+w<=20){out.push(NUM[+w]);continue}
+    if(w==='o\'clock')w='oclock';
+    out.push(w.replace(/'/g,''));
+  }
+  return out;
+}
+function charSim(a,b){
+  if(a===b)return 1;const n=a.length,m=b.length;if(!n||!m)return 0;
+  let p=Array.from({length:m+1},(_,j)=>j);
+  for(let i=1;i<=n;i++){const c=[i];for(let j=1;j<=m;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}
+  return 1-p[m]/Math.max(n,m);
+}
+const near=(a,b)=>a===b||(a.length>3&&b.length>3&&charSim(a,b)>=0.8);
+function align(ref,hyp){
+  const n=ref.length,m=hyp.length,D=[];
+  for(let i=0;i<=n;i++){D[i]=[];for(let j=0;j<=m;j++)D[i][j]=i===0?j:j===0?i:0}
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(near(ref[i-1],hyp[j-1])?0:1));
+  const ops=[];let i=n,j=m;
+  while(i>0||j>0){
+    if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(near(ref[i-1],hyp[j-1])?0:1)){ops.push({t:near(ref[i-1],hyp[j-1])?'ok':'sub',r:ref[i-1],h:hyp[j-1]});i--;j--}
+    else if(i>0&&D[i][j]===D[i-1][j]+1){ops.push({t:'del',r:ref[i-1]});i--}
+    else{ops.push({t:'ins',h:hyp[j-1]});j--}
+  }
+  return ops.reverse();
+}
+function score(refText,hypText){
+  const ref=normWords(refText),hyp=normWords(hypText),ops=align(ref,hyp);
+  let S=0,Dl=0,I=0;for(const o of ops){if(o.t==='sub')S++;else if(o.t==='del')Dl++;else if(o.t==='ins')I++}
+  const sc=ref.length?Math.max(0,Math.round(100*(1-(S+Dl+0.5*I)/ref.length))):0;
+  return {score:sc,ops,hyp:hypText};
+}
+function wordSim(a,b){const r=normWords(a),h=normWords(b);if(!r.length||!h.length)return 0;const o=align(r,h);return o.filter(x=>x.t==='ok').length/Math.max(r.length,h.length)}
+
+function dedupeEnglish(texts){
+  if(!texts.length)return'';
+  let k=texts.length;
+  for(let i=1;i<texts.length;i++){if(wordSim(texts[i],texts[0])>=0.7){k=i;break}}
+  let ans=texts.slice(0,k).join(' ');
+  const w=ans.split(/\s+/),nw=w.map(x=>normWords(x).join(' '));
+  for(let L=1;L<=Math.floor(nw.length/2);L++){
+    let hit=0;for(let j=0;j<L;j++)if(nw[j]===nw[j+L])hit++;
+    const third=L>=3||(nw.length>=3*L&&nw.slice(0,L).every((x,j)=>x===nw[j+2*L]));
+    if((hit===L&&third)||(L>=6&&hit>=0.85*L)){ans=w.slice(0,L).join(' ');break}
+  }
+  return ans.trim();
+}
+function itemsFromCues(cues){
+  const runs=splitRuns(cues),items=[];let i=0;
+  while(i<runs.length){
+    if(!runs[i].ko){i++;continue}
+    let j=i;while(j<runs.length&&runs[j].ko)j++;
+    let k=j;while(k<runs.length&&!runs[k].ko)k++;
+    if(k>j){
+      const enStart=runs[j].t;
+      let ko=runs.slice(i,j).filter(c=>c.t>=enStart-8);
+      if(!ko.length)ko=[runs[j-1]];
+      const koText=ko.map(c=>c.text).join(' ');
+      const koEnd=ko[ko.length-1].t+(koText.match(/[가-힣]/g)||[]).length*0.22+1.0;
+      const b=bestSentence(runs.slice(j,k).map(c=>c.text));
+      items.push({ko:koText,en:b.en,conf:b.conf,pauseAt:+Math.min(enStart,koEnd).toFixed(2),koStart:+ko[0].t.toFixed(2)});
+    }
+    i=k;
+  }
+  return items;
+}
+function itemsFromPairs(text){
+  const items=[];let ko=null;
+  for(let l of text.split(/\r?\n/)){
+    l=l.trim();if(!l)continue;
+    const sp=l.split(/\s*(?:\||\t|=>|->)\s*/);
+    if(sp.length>=2&&isKo(sp[0])&&!isKo(sp[1])){items.push({ko:sp[0],en:sp.slice(1).join(' '),pauseAt:null,koStart:null});ko=null;continue}
+    if(isKo(l)){ko=ko&&!items.length?ko+' '+l:(ko?ko+' '+l:l);continue}
+    if(ko){items.push({ko,en:l,pauseAt:null,koStart:null});ko=null}
+  }
+  return items;
+}
+window.__test={parseCues,itemsFromCues,itemsFromPairs,score,normWords,dedupeEnglish};
+
+/* ========== UI ========== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(location.protocol==='file:')$('#fileWarn').hidden=false;
+if(!SR)$('#srWarn').hidden=false;
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+
+const HELP={
+  ts:'유튜브 영상 아래 「…더보기 → 스크립트 표시」에서 스크립트를 전부 복사해 붙여넣거나, .srt/.vtt 자막 파일 내용을 넣어 주세요. 한국어 줄과 그 뒤 영어 줄을 자동으로 짝지어요. 영어가 5번 반복돼도 첫 문장만 정답으로 잡아요.',
+  pairs:'자막이 없을 때 쓰는 방식이에요. 「한국어 | English」 형식이나 한국어 줄, 영어 줄을 번갈아 적어 주세요. 처음 볼 때 한국어가 끝나는 순간 Space를 누르면 그 위치가 저장되고, 다음부터는 자동으로 멈춰요.'
+};
+const PH={
+  ts:'0:12\n저는 주말마다 친구들과 공원에서 산책해요.\n0:16\nI usually take a walk in the park with my friends on weekends.\n0:20\nI usually take a walk in the park with my friends on weekends.\n...',
+  pairs:'저는 주말마다 공원에서 산책해요 | I take a walk in the park every weekend.\n그건 시간을 절약해 줘요\nIt saves me a lot of time.'
+};
+let mode='ts';
+function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));$('#modeHelp').textContent=HELP[m];$('#script').placeholder=PH[m]}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+setMode('ts');
+
+/* settings */
+const opt=store.get('toss:opts',{autoMic:true,showKo:true,autoNext:false,silence:1800,offset:-0.2,lang:'en-US'});
+$('#optAutoMic').checked=opt.autoMic;$('#optShowKo').checked=opt.showKo;$('#optAutoNext').checked=opt.autoNext;
+$('#optSilence').value=opt.silence;$('#optOffset').value=opt.offset;$('#optLang').value=opt.lang;
+function readOpts(){opt.autoMic=$('#optAutoMic').checked;opt.showKo=$('#optShowKo').checked;opt.autoNext=$('#optAutoNext').checked;opt.silence=+$('#optSilence').value;opt.offset=+$('#optOffset').value;opt.lang=$('#optLang').value;
+  $('#silenceVal').textContent=(opt.silence/1000).toFixed(1)+'초';$('#offsetVal').textContent=(opt.offset>0?'+':'')+opt.offset.toFixed(1)+'초';store.set('toss:opts',opt)}
+document.querySelectorAll('.opts input,.opts select').forEach(el=>el.addEventListener('input',()=>{readOpts();render()}));
+readOpts();
+
+/* state */
+let items=[],videoId=null,player=null,ready=false,apiReady=false,pending=null;
+let state='idle',idx=0,lastT=0,rec=null,live='',msg='',lastResult=null,review=null,autoTimer=null;
+
+function vidFromUrl(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return u;try{const x=new URL(u);if(x.hostname.includes('youtu.be'))return x.pathname.slice(1,12);if(x.searchParams.get('v'))return x.searchParams.get('v');const m=x.pathname.match(/\/(?:embed|shorts|live)\/([\w-]{11})/);if(m)return m[1]}catch(e){}return null}
+function save(){if(videoId)store.set('toss:v:'+videoId,{items,script:$('#script').value,mode})}
+
+window.onYouTubeIframeAPIReady=()=>{apiReady=true;if(pending){makePlayer(pending);pending=null}};
+function makePlayer(id){
+  $('#emptyVid').hidden=true;
+  if(player&&ready){player.cueVideoById(id);return}
+  const pv={playsinline:1,rel:0,modestbranding:1,cc_load_policy:0};
+  if(location.protocol.startsWith('http'))pv.origin=location.origin;
+  player=new YT.Player('player',{videoId:id,playerVars:pv,events:{
+    onReady:()=>{ready=true;['#btnStart','#btnMark','#btnBack','#btnFwd'].forEach(s=>$(s).disabled=false)},
+    onStateChange:onState,
+    onError:e=>{const m={2:'영상 ID가 올바르지 않아요.',5:'HTML5 재생 오류예요.',100:'영상을 찾을 수 없어요.',101:'이 영상은 외부 재생이 막혀 있어요.',150:'이 영상은 외부 재생이 막혀 있어요.',152:'플레이어 설정 오류예요. localhost로 열어 주세요.',153:'플레이어 설정 오류(153)예요. file:// 대신 localhost 서버로 열어 주세요.'};toast(m[e.data]||('재생 오류 '+e.data))}
+  }});
+}
+
+$('#btnLoad').onclick=()=>{
+  const id=vidFromUrl($('#url').value);
+  if(!id){toast('유튜브 URL을 확인해 주세요');return}
+  const txt=$('#script').value;
+  const saved=store.get('toss:v:'+id,null);
+  if(txt.trim()){
+    const parsed=mode==='ts'?itemsFromCues(parseCues(txt)):itemsFromPairs(txt);
+    if(!parsed.length){toast(mode==='ts'?'한국어 → 영어 구간을 찾지 못했어요. 형식을 확인해 주세요':'문장 쌍을 찾지 못했어요');return}
+    if(saved&&saved.script===txt&&saved.items.length===parsed.length)items=saved.items;
+    else items=parsed.map(it=>({...it,best:null,tries:0}));
+  }else if(saved){items=saved.items;$('#script').value=saved.script;setMode(saved.mode||'ts')}
+  else{toast('스크립트를 붙여넣어 주세요');return}
+  videoId=id;idx=0;review=null;state='idle';lastResult=null;msg='';
+  store.set('toss:last',$('#url').value.trim());save();
+  if(apiReady)makePlayer(id);else pending=id;
+  const marked=items.filter(i=>i.pauseAt!=null).length;
+  const unsure=items.filter(i=>i.conf!=null&&i.conf<2).length;
+  $('#loadInfo').textContent=`문장 ${items.length}개`+(unsure?` · 정답 확인 필요 ${unsure}개 (주황 테두리)`:'')+(marked<items.length?` · 멈춤 지점 미지정 ${items.length-marked}개 (Space로 마킹)`:'');
+  render();renderTable();
+};
+$('#btnClear').onclick=()=>{const id=vidFromUrl($('#url').value);if(!id)return;try{localStorage.removeItem('toss:v:'+id)}catch(e){}items.forEach(i=>{i.best=null;i.tries=0});renderTable();toast('이 영상의 기록을 지웠어요')};
+
+/* playback core */
+const cur=()=>items[idx];
+const P=it=>it.pauseAt+opt.offset;
+function inReview(i){return !review||review.has(i)}
+function nextIdxAfter(t){for(let i=0;i<items.length;i++){const it=items[i];if(it.pauseAt==null||P(it)>t+0.3)return i}return items.length}
+function onState(e){
+  if(e.data===1){
+    if(state==='prompt'||state==='listening'||state==='result'){stopRec();idx=nextIdxAfter(player.getCurrentTime())}
+    if(state!=='playing'){state='playing';render()}
+  }else if(e.data===0){state='done';render()}
+}
+setInterval(()=>{
+  if(!ready||!player.getCurrentTime)return;
+  const t=player.getCurrentTime();$('#clock').textContent=fmt(t).replace(/\.\d$/,'');
+  if(Math.abs(t-lastT)>2.5&&state==='playing'){idx=nextIdxAfter(t);render()}
+  lastT=t;
+  if(state!=='playing'||player.getPlayerState()!==1)return;
+  const it=cur();if(!it||it.pauseAt==null)return;
+  if(t>=P(it)){
+    if(t>P(it)+4){idx=nextIdxAfter(t);return}
+    if(!inReview(idx)){idx++;return}
+    trigger();
+  }
+},80);
+
+function trigger(){
+  player.pauseVideo();clearTimeout(autoTimer);
+  state='prompt';live='';msg='';lastResult=null;render();renderTable();
+  if(opt.autoMic&&SR)startRec();
+}
+function markNow(){
+  if(!ready)return;
+  if(state==='listening'){stopRec(true);return}
+  if(state==='prompt'||state==='result'){startRec();return}
+  if(state!=='playing'){startPractice();return}
+  const it=cur();if(!it){toast('마지막 문장까지 끝났어요');return}
+  if(it.pauseAt==null){const t=player.getCurrentTime();it.pauseAt=+(t-opt.offset).toFixed(2);it.koStart=+Math.max(0,t-Math.max(2.5,it.ko.length*0.2)).toFixed(2);save();renderTable()}
+  trigger();
+}
+function startPractice(){
+  if(!ready||!items.length){toast('먼저 영상과 스크립트를 불러와 주세요');return}
+  stopRec();const t=player.getCurrentTime();idx=nextIdxAfter(t-0.5);
+  if(review){while(idx<items.length&&!review.has(idx))idx++;const it=cur();if(it&&it.koStart!=null)seek(it.koStart-0.4)}
+  state='playing';player.playVideo();render();
+}
+function seek(t){t=Math.max(0,t);player.seekTo(t,true);lastT=t}
+function continueEnglish(){clearTimeout(autoTimer);stopRec();idx++;state='playing';msg='';player.playVideo();render();renderTable()}
+function nextSentence(){
+  clearTimeout(autoTimer);stopRec();let n=idx+1;while(n<items.length&&!inReview(n))n++;
+  if(n>=items.length){state='done';player.pauseVideo();render();return}
+  const it=items[n];
+  if(it.pauseAt==null||it.koStart==null){continueEnglish();return}
+  idx=n;seek(it.koStart-0.4);state='playing';player.playVideo();render();renderTable();
+}
+function replayKorean(i=idx){
+  stopRec();const it=items[i];if(!it)return;idx=i;
+  if(it.koStart==null){toast('아직 위치가 지정되지 않은 문장이에요');return}
+  seek(it.koStart-0.4);state='playing';player.playVideo();render();renderTable();
+}
+
+/* speech */
+let silTimer=null,finals=[],recErr='';
+function stopRec(submit){
+  clearTimeout(silTimer);
+  if(rec){const r=rec;if(!submit){r.onend=null;r.onresult=null;rec=null;if(state==='listening')state='prompt'}try{r.stop()}catch(e){}}
+}
+function startRec(){
+  if(!SR){$('#typed')&&$('#typed').focus();return}
+  stopRec();finals=[];recErr='';live='';msg='';
+  const r=new SR();rec=r;r.lang=opt.lang;r.interimResults=true;r.maxAlternatives=4;r.continuous=true;
+  const arm=ms=>{clearTimeout(silTimer);silTimer=setTimeout(()=>{try{r.stop()}catch(e){}},ms)};
+  r.onresult=e=>{
+    let interim='';
+    for(let k=e.resultIndex;k<e.results.length;k++){const res=e.results[k];if(res.isFinal)finals.push(Array.from(res).map(a=>a.transcript.trim()));else interim+=res[0].transcript}
+    live=(finals.map(f=>f[0]).join(' ')+' '+interim).trim();
+    const el=$('#live');if(el)el.textContent=live;
+    arm(opt.silence);
+  };
+  r.onerror=e=>{recErr=e.error};
+  r.onend=()=>{
+    clearTimeout(silTimer);if(rec!==r)return;rec=null;
+    if(finals.length){
+      const base=finals.map(f=>f[0]);const cands=[base.join(' ')];
+      finals.forEach((f,i)=>f.slice(1).forEach(a=>{const c=base.slice();c[i]=a;cands.push(c.join(' '))}));
+      grade(cands);
+    }else if(live){grade([live])}
+    else{state='prompt';msg={'no-speech':'목소리가 들리지 않았어요. 🎤를 눌러 다시 말해 보세요.','not-allowed':'마이크 권한이 막혀 있어요. 주소창 왼쪽 자물쇠에서 마이크를 허용해 주세요.','audio-capture':'마이크를 찾지 못했어요.','network':'음성인식 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'}[recErr]||'인식된 문장이 없어요. 다시 말해 보세요.';render()}
+  };
+  try{r.start()}catch(e){rec=null;msg='마이크를 시작하지 못했어요.';render();return}
+  state='listening';arm(8000);render();
+}
+function grade(cands){
+  const it=cur();if(!it)return;
+  let best=null;for(const c of cands){const s=score(it.en,c);if(!best||s.score>best.score)best=s}
+  it.tries=(it.tries||0)+1;it.best=Math.max(it.best??0,best.score);
+  lastResult=best;state='result';save();render();renderTable();
+  if(opt.autoNext)autoTimer=setTimeout(()=>{if(state==='result')continueEnglish()},best.score>=75?1800:3500);
+}
+function speakAnswer(){const it=cur();if(!it||!speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(it.en);u.lang=opt.lang;u.rate=.95;speechSynthesis.speak(u)}
+
+/* render */
+function ring(v){
+  const c=v>=90?'var(--ok)':v>=75?'var(--ok)':v>=50?'var(--warn)':'var(--bad)',r=40,L=2*Math.PI*r;
+  return `<svg class="ring" viewBox="0 0 96 96" role="img" aria-label="${v}점"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L*v/100} ${L}" transform="rotate(-90 48 48)"/><text x="48" y="56" text-anchor="middle" font-size="26" font-weight="800" fill="currentColor">${v}</text></svg>`;
+}
+function verdict(v){return v>=90?'완벽해요! 그대로 입에 붙이면 돼요':v>=75?'아주 좋아요, 거의 다 왔어요':v>=50?'뼈대는 잡혔어요, 빠진 단어만 채워 봐요':'한 번 더! 영어를 들으며 따라해 봐요'}
+function render(){
+  const el=$('#prac'),it=cur(),n=items.length,pos=it?`${idx+1} / ${n}`:`${n} / ${n}`;
+  const head=`<div class="step"><span class="pill">${esc(pos)}</span>${review?'<span class="pill">복습 모드</span>':''}</div>`;
+  let h='';
+  if(!items.length){h=`<div class="step">시작하기</div><div class="ko">영상 URL과 스크립트를 불러와 주세요</div><p class="muted">한국어가 나오면 영상이 멈추고 마이크가 켜져요. 영어로 말하면 뒤에 나오는 정답과 비교해 단어 단위로 채점해요.</p><p class="muted">단축키: <kbd>Space</kbd> 멈추고 말하기/마이크, <kbd>Enter</kbd> 영어 이어 듣기, <kbd>N</kbd> 다음 문장, <kbd>K</kbd> 한국어 다시 듣기, <kbd>←</kbd><kbd>→</kbd> 5초 이동</p>`}
+  else if(state==='idle'||state==='done'){
+    const tried=items.filter(i=>i.tries);
+    h=head+(state==='done'?`<div class="ko">끝까지 해냈어요! 정말 수고했어요</div><p class="muted">${tried.length}문장 연습, 평균 ${tried.length?Math.round(tried.reduce((a,b)=>a+(b.best||0),0)/tried.length):0}점. 아래 표에서 약한 문장만 골라 복습할 수 있어요.</p>`:`<div class="ko">준비 완료</div><p class="muted">▶ 연습 시작을 누르면 재생돼요.${it&&it.pauseAt==null?' 이 영상은 멈춤 지점이 아직 없어서, 한국어가 끝나는 순간 Space를 눌러 주세요. 한 번 찍으면 저장돼요.':''}</p>`)+`<div class="bar"><button class="primary" data-a="start">▶ 연습 시작</button></div>`;
+  }
+  else if(state==='playing'){
+    h=head+`<div class="step"><span class="mic"></span> 한국어를 잘 들어 보세요</div><div class="ko" style="color:var(--mute)">🎧 재생 중…</div><p class="muted">${it&&it.pauseAt==null?'한국어 문장이 끝나면 <b>Space</b>를 눌러 멈춰 주세요. 이 위치가 저장돼요.':it?`${fmt(P(it))} 에서 자동으로 멈춰요. 미리 멈추려면 Space.`:'남은 문장이 없어요.'}</p>`;
+  }
+  else if(state==='prompt'||state==='listening'){
+    const on=state==='listening';
+    h=head+(opt.showKo?`<div class="ko">${esc(it.ko)}</div>`:`<div class="ko" style="color:var(--mute)">방금 들은 한국어를 영어로!</div>`)+
+      `<div class="step"><span class="mic ${on?'on':''}"></span>${on?'듣고 있어요. 영어로 말해 주세요':'🎤 버튼이나 Space를 누르고 말해 주세요'}</div>`+
+      `<div class="live ${on?'on':''}" id="live">${esc(live)||'…'}</div>`+(msg?`<p style="color:var(--bad);margin:0">${esc(msg)}</p>`:'')+
+      `<div class="bar"><button class="primary" data-a="mic">${on?'■ 말 다 했어요':'🎤 말하기'}<kbd>Space</kbd></button><button data-a="kor">한국어 다시<kbd>K</kbd></button><button class="ghost" data-a="cont">정답 듣기<kbd>Enter</kbd></button></div>`+
+      `<form class="typed" id="typeForm"><input id="typed" placeholder="말 대신 입력해서 채점" autocomplete="off"><button>채점</button></form>`;
+  }
+  else if(state==='result'&&lastResult){
+    const r=lastResult;
+    const diff=r.ops.map(o=>o.t==='ok'?`<span class="w-ok">${esc(o.r)}</span>`:o.t==='sub'?`<span class="w-sub" title="정답: ${esc(o.r)}">${esc(o.h)} → ${esc(o.r)}</span>`:o.t==='del'?`<span class="w-del" title="빠진 단어">${esc(o.r)}</span>`:`<span class="w-ins" title="불필요한 단어">${esc(o.h)}</span>`).join(' ');
+    h=head+`<div class="muted">${esc(it.ko)}</div>`+
+      `<div class="result">${ring(r.score)}<div><div class="verdict">${verdict(r.score)}</div><div class="muted">이 문장 최고 ${it.best}점 · ${it.tries}번째 시도</div></div></div>`+
+      `<div class="diff">${diff}</div><div class="legend"><span class="w-ok">맞음</span><span class="w-sub">다르게 말함</span><span class="w-del">빠짐</span><span class="w-ins">추가됨</span></div>`+
+      `<div class="ans">${esc(it.en)}</div><div class="mine">내 발화: ${esc(r.hyp)}</div>`+
+      `<div class="bar"><button class="primary" data-a="cont">▶ 영어 따라하기<kbd>Enter</kbd></button><button data-a="mic">다시 말하기<kbd>Space</kbd></button><button data-a="next">다음 문장<kbd>N</kbd></button><button class="ghost" data-a="tts">🔊 TTS</button></div>`;
+  }
+  el.innerHTML=h;
+  const f=$('#typeForm');if(f)f.onsubmit=e=>{e.preventDefault();const v=$('#typed').value.trim();if(v){stopRec();grade([v])}};
+}
+$('#prac').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  ({start:startPractice,mic:()=>state==='listening'?stopRec(true):startRec(),kor:()=>replayKorean(),cont:continueEnglish,next:nextSentence,tts:speakAnswer})[b.dataset.a]()});
+
+function renderTable(){
+  const tb=$('#tbody');
+  tb.innerHTML=items.map((it,i)=>`<tr class="${i===idx&&state!=='idle'?'cur':''}" ${review&&!review.has(i)?'style="opacity:.4"':''}>
+    <td><button class="ghost" data-go="${i}" style="min-height:36px;padding:0 10px">${i+1}</button></td>
+    <td class="t"><input data-i="${i}" data-f="pauseAt" value="${esc(fmt(it.pauseAt))}" placeholder="미지정"></td>
+    <td><input data-i="${i}" data-f="ko" value="${esc(it.ko)}"></td>
+    <td><input data-i="${i}" data-f="en" value="${esc(it.en)}" ${it.conf!=null&&it.conf<2?'style="border-color:var(--warn)" title="자막이 깨져 정답이 불확실해요. 확인해 주세요"':''}></td>
+    <td class="num" style="color:${it.best==null?'var(--mute)':it.best>=75?'var(--ok)':it.best>=50?'var(--warn)':'var(--bad)'}">${it.best==null?'–':it.best}</td></tr>`).join('');
+  const tried=items.filter(i=>i.tries),avg=tried.length?Math.round(tried.reduce((a,b)=>a+(b.best||0),0)/tried.length):0;
+  const weak=tried.filter(i=>i.best<80).length;
+  $('#stats').innerHTML=`<h2 style="margin-right:auto">3. 문장 목록과 기록</h2><span><b>${tried.length}</b>/${items.length} 연습</span><span>평균 <b>${avg}</b>점</span><span>80점 미만 <b>${weak}</b>개</span>`;
+}
+$('#tbody').addEventListener('change',e=>{const el=e.target,i=+el.dataset.i,f=el.dataset.f;if(!f)return;
+  if(f==='pauseAt'){const v=el.value.trim()?parseTime(el.value):null;items[i].pauseAt=v;if(v!=null&&items[i].koStart==null)items[i].koStart=Math.max(0,v-Math.max(2.5,items[i].ko.length*0.2))}
+  else{items[i][f]=el.value;if(f==='en'){items[i].conf=9;el.style.borderColor='';el.title=''}}save();});
+$('#tbody').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&ready)replayKorean(+b.dataset.go)});
+$('#btnReview').onclick=()=>{const s=new Set(items.map((it,i)=>it.tries&&it.best<80?i:-1).filter(i=>i>=0));if(!s.size){toast('80점 미만 문장이 없어요. 훌륭해요!');return}review=s;$('#btnAll').hidden=false;idx=[...s][0];state='idle';renderTable();render();toast(`복습할 문장 ${s.size}개. ▶ 연습 시작을 눌러 주세요`)};
+$('#btnAll').onclick=()=>{review=null;$('#btnAll').hidden=true;renderTable();render()};
+
+$('#btnStart').onclick=startPractice;$('#btnMark').onclick=markNow;
+$('#btnBack').onclick=()=>{if(ready){seek(player.getCurrentTime()-5);idx=nextIdxAfter(lastT)}};
+$('#btnFwd').onclick=()=>{if(ready){seek(player.getCurrentTime()+5);idx=nextIdxAfter(lastT)}};
+document.addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.closest&&e.target.closest('button')&&(e.key===' '||e.key==='Enter'))e.target.blur();
+  const k=e.key;
+  if(k===' '){e.preventDefault();markNow()}
+  else if(k==='Enter'){if(state==='result'||state==='prompt'||state==='listening'){e.preventDefault();continueEnglish()}}
+  else if(k==='n'||k==='N'){if(ready)nextSentence()}
+  else if(k==='k'||k==='K'){if(ready)replayKorean()}
+  else if(k==='ArrowLeft'){$('#btnBack').click()}else if(k==='ArrowRight'){$('#btnFwd').click()}
+});
+
+const last=store.get('toss:last','');if(last){$('#url').value=last;const s=store.get('toss:v:'+vidFromUrl(last),null);if(s){$('#script').value=s.script;setMode(s.mode||'ts')}}
+render();
+}
+</script>
+</body>
